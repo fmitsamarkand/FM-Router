@@ -1,11 +1,13 @@
 """Установщик FM Router («FM Router Setup.exe»). Внутри — готовая программа (payload.zip)."""
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import zipfile
 from pathlib import Path
 
@@ -129,10 +131,9 @@ class Setup(ctk.CTk):
                         if i % 40 == 0:
                             self.say("Распаковываю файлы…", 0.1 + 0.6 * i / len(names))
                 self.say("Копирую в папку программы…", 0.75)
-                if fi.INSTALL_DIR.exists():
-                    shutil.rmtree(fi.INSTALL_DIR)
-                fi.INSTALL_DIR.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(tmp / fi.APP), str(fi.INSTALL_DIR))
+                self._clear(fi.INSTALL_DIR)
+                fi.INSTALL_DIR.mkdir(parents=True, exist_ok=True)
+                self._copy(tmp / fi.APP, fi.INSTALL_DIR)
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
 
@@ -148,7 +149,43 @@ class Setup(ctk.CTk):
             fi.register(fi.INSTALL_DIR)
             self.after(0, self.done)
         except Exception as e:  # noqa: BLE001
-            self.after(0, lambda: self.fail(e))
+            self.after(0, lambda err=e: self.fail(err))  # err=e: после except имя e удаляется
+
+    @staticmethod
+    def _retry(fn, *args) -> None:
+        """Файл может быть ещё занят только что закрытой программой или антивирусом — пробуем несколько раз."""
+        for i in range(12):
+            try:
+                return fn(*args)
+            except FileNotFoundError:
+                return None
+            except PermissionError:
+                if i == 11:
+                    raise
+                time.sleep(0.5)
+
+    def _clear(self, root: Path) -> None:
+        """Удаляет старые файлы программы, но саму папку оставляет: её может держать открытой
+        другой процесс (например, программа, из которой запущено обновление)."""
+        if not root.exists():
+            return
+        for p in sorted(root.rglob("*"), key=lambda x: len(x.parts), reverse=True):
+            if p.is_dir() and not p.is_symlink():
+                try:
+                    p.rmdir()
+                except OSError:
+                    pass  # занятая папка не мешает: файлы в ней всё равно заменим
+            else:
+                self._retry(p.unlink)
+
+    def _copy(self, src: Path, dst: Path) -> None:
+        for p in src.rglob("*"):
+            t = dst / p.relative_to(src)
+            if p.is_dir():
+                t.mkdir(parents=True, exist_ok=True)
+            else:
+                t.parent.mkdir(parents=True, exist_ok=True)
+                self._retry(shutil.copy2, p, t)
 
     def done(self) -> None:
         self.bar.set(1)
@@ -166,4 +203,10 @@ class Setup(ctk.CTk):
 
 
 if __name__ == "__main__":
+    # не держим папку программы «текущей» — иначе Windows не даст её обновить
+    # (старые версии запускали установщик прямо из неё)
+    try:
+        os.chdir(tempfile.gettempdir())
+    except OSError:
+        pass
     Setup().mainloop()

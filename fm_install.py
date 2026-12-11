@@ -11,7 +11,7 @@ import winreg
 from pathlib import Path
 
 APP = "FM Router"
-VERSION = "1.5"
+VERSION = "1.5.1"
 PUBLISHER = "FM-IT"
 EXE = "FM Router.exe"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\FM Router"

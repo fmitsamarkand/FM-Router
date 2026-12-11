@@ -99,4 +99,5 @@ class Updater:
         path = self.state.get("path")
         if self.state.get("stage") != "ready" or not path or not os.path.exists(path):
             raise RuntimeError("Обновление ещё не скачано.")
-        subprocess.Popen([path, "--update"], close_fds=True)
+        # cwd — папка загрузки, а не папка программы: иначе установщик не сможет её обновить
+        subprocess.Popen([path, "--update"], close_fds=True, cwd=os.path.dirname(path))
