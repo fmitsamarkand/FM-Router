@@ -48,10 +48,12 @@ class Updater:
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 raise RuntimeError("На GitHub пока нет ни одной версии FM Router.") from e
-            if e.code in (403, 429):
-                raise RuntimeError("GitHub временно ограничил проверки с вашего интернета "
-                                   "(не больше 60 в час). Попробуйте через час.") from e
-            raise RuntimeError(f"GitHub ответил ошибкой {e.code}.") from e
+            # API GitHub без входа даёт 60 запросов в час на адрес — в офисе за одним интернетом
+            # лимит бывает исчерпан. Тогда узнаём версию со страницы релизов — на неё лимит не действует.
+            rel = self._fallback()
+            if rel is None:
+                raise RuntimeError("GitHub временно ограничил проверки с вашего интернета. "
+                                   "Попробуйте через час.") from e
         except OSError as e:
             raise RuntimeError("Нет связи с GitHub — проверьте интернет.") from e
         latest = rel.get("tag_name", "").lstrip("vV")
@@ -64,6 +66,36 @@ class Updater:
                 "notes": self.release["notes"][:4000], "page": self.release["page"],
                 "size": asset.get("size", 0) if asset else 0}
 
+    @staticmethod
+    def _fallback() -> dict | None:
+        """Релиз без API: /releases/latest перенаправляет на /releases/tag/v<версия>,
+        а файл лежит по постоянному адресу /releases/download/v<версия>/<имя>."""
+        try:
+            req = urllib.request.Request(f"https://github.com/{REPO}/releases/latest",
+                                         headers={"User-Agent": UA}, method="HEAD")
+            with urllib.request.urlopen(req, timeout=10) as r:
+                m = re.search(r"/releases/tag/([^/?#]+)$", r.geturl())
+            if not m:
+                return None
+            tag = m.group(1)
+            ver = tag.lstrip("vV")
+            name = f"FM.Router.Setup.{ver}.exe"   # GitHub меняет пробелы в имени файла на точки
+            url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
+            req = urllib.request.Request(url, headers={"User-Agent": UA}, method="HEAD")
+            with urllib.request.urlopen(req, timeout=15) as r:
+                size = int(r.headers.get("Content-Length") or 0)
+            digest = ""
+            try:  # контрольная сумма лежит рядом отдельным файлом
+                with _get(f"https://github.com/{REPO}/releases/download/{tag}/SHA256.txt") as r:
+                    m2 = re.search(r"\b([0-9a-f]{64})\b", r.read(4096).decode("ascii", "ignore").lower())
+                    digest = "sha256:" + m2.group(1) if m2 else ""
+            except OSError:
+                pass
+            return {"tag_name": tag, "body": "", "html_url": f"https://github.com/{REPO}/releases/tag/{tag}",
+                    "assets": [{"name": name, "size": size, "digest": digest, "browser_download_url": url}]}
+        except (OSError, ValueError):
+            return None
+
     # ---------- скачивание и установка ----------
     def start_install(self) -> None:
         if not self.release or not self.release.get("asset"):
@@ -71,6 +103,9 @@ class Updater:
         with self._lock:
             if self.state["stage"] in ("download", "verify"):
                 return
+            if (self.state["stage"] == "ready" and self.state.get("version") == self.release["version"]
+                    and os.path.exists(self.state.get("path", ""))):
+                return  # эта версия уже скачана
             self.state = {"stage": "download", "done": 0, "total": self.release["asset"].get("size", 0), "error": ""}
         threading.Thread(target=self._download, daemon=True).start()
 
@@ -92,15 +127,17 @@ class Updater:
             digest = (a.get("digest") or "").lower()
             if digest.startswith("sha256:") and digest[7:] != h.hexdigest():
                 raise RuntimeError("Скачанный файл повреждён (не совпала контрольная сумма).")
-            self.state.update(stage="ready", path=str(path))
+            self.state.update(stage="ready", path=str(path), version=self.release["version"])
         except Exception as e:  # noqa: BLE001
             path.unlink(missing_ok=True)
             self.state.update(stage="error", error=str(e) if isinstance(e, RuntimeError) else f"Не удалось скачать: {e}")
 
-    def launch(self) -> None:
-        """Запускает установщик в режиме обновления. Программу после этого нужно закрыть."""
+    def launch(self, relaunch: bool = True) -> None:
+        """Запускает установщик в режиме обновления. Программу после этого нужно закрыть.
+        relaunch=False — обновление при закрытии программы: поставить тихо и не открывать её снова."""
         path = self.state.get("path")
         if self.state.get("stage") != "ready" or not path or not os.path.exists(path):
             raise RuntimeError("Обновление ещё не скачано.")
+        args = [path, "--update"] + ([] if relaunch else ["--no-run"])
         # cwd — папка загрузки, а не папка программы: иначе установщик не сможет её обновить
-        subprocess.Popen([path, "--update"], close_fds=True, cwd=os.path.dirname(path))
+        subprocess.Popen(args, close_fds=True, cwd=os.path.dirname(path))

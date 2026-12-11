@@ -122,6 +122,7 @@ const DEMO = {
   install_update: async () => { DEMO._dl = 0; return { ok: true }; },
   update_status: async () => { DEMO._dl = Math.min(54e6, (DEMO._dl || 0) + 9e6); return { ok: true, stage: DEMO._dl >= 54e6 ? "ready" : "download", done: DEMO._dl, total: 54e6 }; },
   finish_update: async () => ({ ok: true }),
+  update_on_exit: async () => ({ ok: true }),
   set_wifi_enabled: async (stack, on) => { await sleep(900); const n = DEMO.wifi.find((w) => w.stack === stack); if (n) n.enabled = on; return { ok: true, message: on ? "Сеть включена." : "Сеть выключена." }; },
   set_wifi_hidden: async (stack, h) => { await sleep(400); return { ok: true, message: h ? "Сеть скрыта." : "Сеть снова видна." }; },
   set_wifi_ssid: async (stack, s) => { await sleep(400); return { ok: true, message: `Сеть теперь называется «${s}».` }; },
@@ -986,14 +987,43 @@ async function checkUpdate(silent = false) {
   const has = r.ok && r.newer;
   b.classList.toggle("has", has); $("#updDot").hidden = !has;
   b.querySelector("b").textContent = has ? `Доступна версия ${r.latest}` : "Проверить обновления";
-  if (silent) { if (has) toast(`Вышла новая версия FM Router ${r.latest}. Нажмите внизу меню, чтобы обновить.`); return; }
+  if (silent) { if (has) autoFetch(r); return; }
   if (!r.ok) return updView({ icon: "alert", title: "Не удалось проверить", text: r.error, danger: true });
   if (!has) return updView({ icon: "check", title: "У вас последняя версия", text: `FM Router ${r.current}` });
-  updView({ icon: "save", title: `Доступна версия ${r.latest}`, text: `Сейчас установлена ${r.current}. Размер ${fmtMB(r.size)}.\nПрограмма скачает обновление, закроется и откроется уже новой — настройки и история сохранятся.`,
+  if (readyVer === r.latest) return showReady(r.latest);
+  updView({ icon: "save", title: `Доступна версия ${r.latest}`, text: `Сейчас установлена ${r.current}.${r.size ? ` Размер ${fmtMB(r.size)}.` : ""}\nПрограмма скачает обновление, закроется и откроется уже новой — настройки и история сохранятся.`,
     notes: r.notes, btns: true });
 }
+
+/* обновление приходит само: нашли → тихо скачали → предложили поставить, иначе ставим при закрытии */
+let readyVer = null, fetching = false;
+async function autoFetch(r) {
+  if (fetching || readyVer === r.latest) return;
+  fetching = true;
+  const s0 = await call("install_update");
+  if (!s0.ok) { fetching = false; return; }
+  let s;
+  do { await sleep(3000); s = await call("update_status"); } while (s.ok && (s.stage === "download" || s.stage === "verify"));
+  fetching = false;
+  if (!s.ok || s.stage !== "ready") return;     // не скачалось — попробуем при следующей проверке
+  readyVer = r.latest;
+  await call("update_on_exit", true);           // даже если окно проигнорируют — поставится при закрытии
+  const b = $("#updBtn"); b.querySelector("b").textContent = `Версия ${r.latest} готова`;
+  if (modalsClosed()) showReady(r.latest, r.notes);
+  else toast(`Обновление FM Router ${r.latest} скачано — установится, когда закроете программу.`);
+}
+function showReady(ver, notes = "") {
+  updView({ icon: "check", title: `Обновление ${ver} готово`,
+    text: "Новая версия уже скачана. Обновить сейчас — займёт около 10 секунд, программа откроется снова.\nИли нажмите «Позже» — обновление установится само, когда закроете FM Router.",
+    notes, btns: true });
+  $("#updModal").hidden = false;
+}
 $("#updBtn").addEventListener("click", () => checkUpdate(false));
-const closeUpd = () => { if (!$("#uGo").disabled) $("#updModal").hidden = true; };
+const closeUpd = () => {
+  if ($("#uGo").disabled) return;
+  $("#updModal").hidden = true;
+  if (readyVer) toast(`Обновление ${readyVer} установится, когда закроете FM Router.`);
+};
 $("#uClose").addEventListener("click", closeUpd);
 $("#uLater").addEventListener("click", closeUpd);
 $("#uGo").addEventListener("click", async () => {
@@ -1027,5 +1057,6 @@ $("#uGo").addEventListener("click", async () => {
   setTimeout(() => $("#intro").remove(), 500);
   show("login");
   ($("#pwd").placeholder.startsWith("сохран") ? $("#loginBtn") : $("#pwd")).focus();
-  setTimeout(() => checkUpdate(true), 4000);   // тихая проверка при запуске
+  setTimeout(() => checkUpdate(true), 4000);                 // тихая проверка при запуске
+  setInterval(() => checkUpdate(true), 6 * 60 * 60 * 1000);  // и каждые 6 часов, если программа долго открыта
 })();

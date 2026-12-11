@@ -88,6 +88,8 @@ class Setup(ctk.CTk):
             self.btn.configure(text="Обновить")
             self.status.configure(text="FM Router уже установлен — будет обновлён. Ваши данные сохранятся.")
             self.v_desk.set((fi.desktop_dir() / f"{fi.APP}.lnk").exists())
+        if "--no-run" in sys.argv:  # обновление при закрытии программы — снова её не открываем
+            self.v_run.set(False)
         if "--update" in sys.argv:  # запущен из программы кнопкой «Обновить» — ставим сразу
             self.after(900, self.start)
 

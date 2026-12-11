@@ -76,6 +76,8 @@ class Api:
         self._store = TrafficStore()
         self._overrides = Overrides()
         self._updater = None
+        self._install_on_exit = False
+        self._launched = False
         self._window = None
 
     def _device_dict(self, d) -> dict:
@@ -323,9 +325,24 @@ class Api:
         """Запустить скачанный установщик и закрыть программу — он поставит новую версию и откроет её."""
         def work():
             self._upd().launch()
+            self._launched = True
             threading.Thread(target=self._quit, daemon=True).start()
             return {}
         return self._wrap(work)
+
+    def update_on_exit(self, on: bool = True):
+        """Поставить скачанное обновление, когда программу закроют (без повторного запуска)."""
+        self._install_on_exit = bool(on)
+        return {"ok": True}
+
+    def _install_if_pending(self) -> None:
+        if not self._install_on_exit or self._launched or self._updater is None:
+            return
+        try:
+            self._updater.launch(relaunch=False)
+            self._launched = True
+        except Exception:  # noqa: BLE001 — не скачано — поставится в другой раз
+            pass
 
     def _quit(self):
         import time
@@ -380,6 +397,7 @@ def run_webview() -> None:
     data = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "FM-IT" / "Router" / "webview"
     webview.start(gui="edgechromium", private_mode=False, storage_path=str(data),
                   icon=str(icon) if icon.is_file() else None)
+    api._install_if_pending()   # окно закрыто — ставим скачанное обновление, если оно ждёт
 
 
 def main() -> None:
