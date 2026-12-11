@@ -1,0 +1,7 @@
+tplinkrouterc6u==5.45.0
+pywebview
+customtkinter
+keyring
+netaddr
+qrcode
+pillow

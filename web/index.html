@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>FM Router</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body data-screen="intro">
+  <div class="bg-light"></div>
+
+  <!-- ===== заставка ===== -->
+  <section class="intro" id="intro">
+    <div class="intro-card glass">
+      <img class="intro-icon" src="img/icon.png" alt="">
+      <div class="intro-name">FM <span class="grad">Router</span></div>
+      <div class="intro-sub">FM IT · управление сетью</div>
+      <div class="intro-bar"><span></span></div>
+    </div>
+  </section>
+
+  <!-- ===== вход ===== -->
+  <section class="login" id="login" hidden>
+    <form class="login-card glass card" id="loginForm" autocomplete="off">
+      <img class="login-logo" src="img/logo.png" alt="FM IT">
+      <h1>FM <span class="grad">Router</span></h1>
+      <p class="lead">Вход в рабочий роутер</p>
+
+      <label class="lbl">Адрес роутера</label>
+      <div class="field"><i data-icon="router"></i><input id="host" value="192.168.1.1" spellcheck="false"></div>
+      <label class="lbl">Логин</label>
+      <div class="field"><i data-icon="user"></i><input id="user" value="admin" spellcheck="false"></div>
+      <label class="lbl">Пароль администратора</label>
+      <div class="field"><i data-icon="lock"></i><input id="pwd" type="password" placeholder="••••••••">
+        <button type="button" class="icon-btn icon-btn-sm eye" data-for="pwd" title="Показать"><i data-icon="eye"></i></button></div>
+
+      <label class="switch-row"><input type="checkbox" id="remember"><span class="switch"></span>
+        <span>Запомнить пароль <span class="muted">(хранилище Windows)</span></span></label>
+
+      <button class="btn btn-green btn-lg wide" id="loginBtn" type="submit"><i data-icon="login"></i>Войти</button>
+      <div class="form-error" id="loginError"></div>
+      <div class="login-foot muted">Работает только в рабочей сети</div>
+    </form>
+  </section>
+
+  <!-- ===== главный экран ===== -->
+  <div class="shell" id="main" hidden>
+    <aside class="side glass">
+      <div class="brand">
+        <img class="brand-logo" src="img/logo.png" alt="">
+        <div><div class="brand-name">FM Router</div><div class="brand-sub">FM IT</div></div>
+      </div>
+      <nav class="nav">
+        <button data-page="devices" class="active"><i data-icon="devices"></i>Устройства<span class="nav-badge" id="badgeOnline">0</span></button>
+        <button data-page="traffic"><i data-icon="activity"></i>Трафик<span class="nav-badge dim" id="badgeLive" hidden>0</span></button>
+        <button data-page="wifi"><i data-icon="wifi"></i>Wi‑Fi</button>
+        <button data-page="blocked"><i data-icon="ban"></i>Чёрный список<span class="nav-badge dim" id="badgeBlocked">0</span></button>
+      </nav>
+      <div class="side-foot">
+        <div class="router-card glass-in">
+          <div class="rc-top"><span class="pill-stat ok" id="connPill">подключено</span></div>
+          <div class="rc-model" id="model">TP-Link XC220-G3v</div>
+          <div class="rc-sub muted" id="who">admin · 192.168.1.1</div>
+        </div>
+        <button class="btn btn-dark btn-sm wide" id="logoutBtn"><i data-icon="logout"></i>Выйти</button>
+        <button class="upd-btn" id="updBtn" title="Проверить обновления"><i data-icon="refresh"></i>
+          <span><b>Проверить обновления</b><br><small class="ver" id="ver">версия</small></span><span class="upd-dot" id="updDot" hidden></span></button>
+      </div>
+    </aside>
+
+    <main class="pages">
+      <!-- Устройства -->
+      <section class="page" data-page="devices">
+        <div class="page-head">
+          <h1>Устройства</h1>
+          <div class="field search"><i data-icon="search"></i><input id="search" placeholder="Имя, IP или MAC" spellcheck="false"></div>
+          <button class="icon-btn green" id="refreshBtn" title="Обновить"><i data-icon="refresh"></i></button>
+        </div>
+        <div class="tiles">
+          <div class="tile glass"><div class="t-num" id="tOnline">–</div><div class="t-lbl">в сети</div></div>
+          <div class="tile glass"><div class="t-num" id="tWifi">–</div><div class="t-lbl">по Wi‑Fi</div></div>
+          <div class="tile glass"><div class="t-num" id="tCable">–</div><div class="t-lbl">по кабелю</div></div>
+          <div class="tile glass"><div class="t-num" id="tAll">–</div><div class="t-lbl">всего известно</div></div>
+          <div class="tile glass danger"><div class="t-num" id="tBlocked">–</div><div class="t-lbl">заблокировано</div></div>
+        </div>
+        <div class="list-head">
+          <div class="seg" id="filter">
+            <button data-f="all" class="active">Все</button>
+            <button data-f="online">В сети</button>
+            <button data-f="offline">Не в сети</button>
+            <button data-f="blocked">Заблокированные</button>
+          </div>
+          <div class="seg" id="linkFilter">
+            <button data-l="all" class="active">Любое подключение</button>
+            <button data-l="lan"><i data-icon="lan"></i>LAN</button>
+            <button data-l="wifi"><i data-icon="wifi"></i>Wi‑Fi</button>
+          </div>
+          <span class="muted small" id="updated"></span>
+        </div>
+        <div class="chips" id="kindChips"></div>
+        <div class="card glass list" id="devList"></div>
+      </section>
+
+      <!-- Трафик -->
+      <section class="page" data-page="traffic" hidden>
+        <div class="page-head">
+          <h1>Трафик</h1>
+          <div class="seg" id="period">
+            <button data-p="today" class="active">Сегодня</button>
+            <button data-p="7">7 дней</button>
+            <button data-p="30">30 дней</button>
+            <button data-p="router">Счётчик роутера</button>
+          </div>
+        </div>
+        <div class="banner glass" id="trafBanner" hidden></div>
+        <div class="tiles tiles-4">
+          <div class="tile glass"><div class="t-num" id="trNow">–</div><div class="t-lbl">качают сейчас</div></div>
+          <div class="tile glass"><div class="t-num" id="trSpeed">–</div><div class="t-lbl">общая скорость сейчас</div></div>
+          <div class="tile glass"><div class="t-num" id="trUsed">–</div><div class="t-lbl" id="trUsedLbl">израсходовано сегодня</div></div>
+          <div class="tile glass"><div class="t-num t-name" id="trTop">–</div><div class="t-lbl">больше всех</div></div>
+        </div>
+        <div class="traf-grid">
+          <div class="card glass">
+            <div class="card-head"><h2>Кто качает сейчас</h2><span class="pill-stat ok">каждые 5 с</span></div>
+            <div id="liveList" class="bars"></div>
+          </div>
+          <div class="card glass">
+            <div class="card-head"><h2>Расход по дням</h2><span class="muted small" id="dailySum"></span></div>
+            <div id="dailyChart" class="daily"></div>
+          </div>
+        </div>
+        <div class="card glass">
+          <div class="card-head"><h2 id="usedTitle">Расход за сегодня</h2><span class="muted small">↓ скачано · ↑ отдано</span></div>
+          <div id="usedList" class="bars"></div>
+        </div>
+        <p class="muted small note" id="trafNote">Скорость считается по разнице счётчиков роутера между опросами. Расход по дням программа копит сама, начиная с первого запуска; если программа была закрыта, трафик за это время засчитывается в день следующего открытия.</p>
+      </section>
+
+      <!-- Wi‑Fi -->
+      <section class="page" data-page="wifi" hidden>
+        <div class="page-head"><h1>Wi‑Fi</h1></div>
+        <p class="lead">Пароль, имя и видимость сети меняются сразу. Кнопка «QR‑код» — подключить телефон или отправить картинку с паролем в чат. Камеры и умные устройства после смены пароля или имени сами не переподключатся — FM Router предупредит.</p>
+        <div class="wifi-grid" id="wifiList"></div>
+        <div class="card glass trust-card">
+          <div class="card-head">
+            <h2><i data-icon="check"></i>Доверенные устройства</h2>
+            <button class="btn btn-dark btn-sm" id="trustAdd"><i data-icon="devices"></i>Выбрать устройства</button>
+          </div>
+          <p class="muted small trust-lead">После смены пароля FM Router сразу передаёт его доверенным устройствам: этот компьютер переподключается сам, а телефонам и планшетам достаточно навести камеру на QR‑код.</p>
+          <div class="bars" id="trustList"></div>
+        </div>
+      </section>
+
+      <!-- Чёрный список -->
+      <section class="page" data-page="blocked" hidden>
+        <div class="page-head"><h1>Чёрный список</h1></div>
+        <div class="banner glass" id="aclBanner" hidden></div>
+        <div class="card glass list" id="blkList"></div>
+        <p class="muted small note">Заблокированное устройство остаётся без интернета, пока вы его не разблокируете. Ограничить скорость отдельному устройству нельзя: в прошивке роутера такой функции нет.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- окно подтверждения -->
+  <div class="modal-wrap" id="modal" hidden>
+    <div class="modal glass card">
+      <div class="ico-box ico-lg" id="mIcon"><i data-icon="ban"></i></div>
+      <div class="m-title" id="mTitle"></div>
+      <div class="m-text" id="mText"></div>
+      <div class="m-btns">
+        <button class="btn btn-dark" id="mNo">Отмена</button>
+        <button class="btn btn-green" id="mYes">Да</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- правка устройства -->
+  <div class="modal-wrap" id="editModal" hidden>
+    <div class="modal glass card edit-modal">
+      <div class="ico-box ico-lg" id="eIcon"><i data-icon="unknown"></i></div>
+      <div class="m-title">Устройство</div>
+      <div class="m-text" id="eSub"></div>
+      <label class="lbl">Своё имя (видно только в FM Router)</label>
+      <div class="field"><i data-icon="edit"></i><input id="eName" maxlength="60" spellcheck="false"></div>
+      <label class="lbl">Тип устройства</label>
+      <div class="kind-grid" id="eKinds"></div>
+      <label class="trust-toggle"><input type="checkbox" id="eTrust"><span class="switch"></span>
+        <span>Доверенное устройство<br><small>получает новый пароль Wi‑Fi после смены</small></span></label>
+      <div class="m-btns">
+        <button class="btn btn-dark" id="eReset">Как определил FM Router</button>
+        <button class="btn btn-green" id="eSave">Сохранить</button>
+      </div>
+      <button class="icon-btn icon-btn-sm m-close" id="eClose" title="Закрыть"><i data-icon="x"></i></button>
+    </div>
+  </div>
+
+  <!-- выбор доверенных устройств -->
+  <div class="modal-wrap" id="pickModal" hidden>
+    <div class="modal glass card pick-modal">
+      <div class="m-title">Доверенные устройства</div>
+      <div class="m-text">Отметьте устройства, которым нужно передавать новый пароль Wi‑Fi.</div>
+      <div class="pick-list" id="pickList"></div>
+      <div class="m-btns"><button class="btn btn-green" id="pickDone">Готово</button></div>
+      <button class="icon-btn icon-btn-sm m-close" id="pickClose" title="Закрыть"><i data-icon="x"></i></button>
+    </div>
+  </div>
+
+  <!-- раздача нового пароля -->
+  <div class="modal-wrap" id="shareModal" hidden>
+    <div class="modal glass card share-modal">
+      <button class="icon-btn icon-btn-sm m-close" id="shareClose" title="Закрыть"><i data-icon="x"></i></button>
+      <div class="m-title" id="sTitle">Новый пароль готов</div>
+      <div class="share-grid">
+        <div class="qr-box">
+          <div class="qr" id="sQr"></div>
+          <div class="qr-cap">Наведите камеру телефона или планшета<br>и нажмите «Подключиться»</div>
+          <div class="qr-acts">
+            <button class="btn btn-dark btn-sm" id="sShareCopy"><i data-icon="copy"></i>Копировать</button>
+            <button class="btn btn-dark btn-sm" id="sShareSave"><i data-icon="save"></i>Сохранить</button>
+          </div>
+        </div>
+        <div class="share-side">
+          <div class="cur-pwd glass-in"><i data-icon="key"></i><span class="cp-val shown" id="sPwd"></span>
+            <button type="button" class="icon-btn icon-btn-sm" id="sCopy" title="Скопировать"><i data-icon="copy"></i></button></div>
+          <div class="share-pc" id="sPc"></div>
+          <div class="lbl">Доверенные устройства</div>
+          <div class="bars" id="sTrust"></div>
+          <div class="muted small" id="sNote">Статус обновляется каждые 5 секунд.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR-код сети -->
+  <div class="modal-wrap" id="qrModal" hidden>
+    <div class="modal glass card qr-modal">
+      <button class="icon-btn icon-btn-sm m-close" id="qClose" title="Закрыть"><i data-icon="x"></i></button>
+      <div class="m-title" id="qTitle"></div>
+      <div class="m-text" id="qSub"></div>
+      <div class="qr qr-big" id="qQr"></div>
+      <div class="qr-cap">Наведите камеру телефона и нажмите «Подключиться».<br>Картинкой можно поделиться — на ней QR‑код, имя сети и пароль.</div>
+      <div class="m-btns">
+        <button class="btn btn-dark" id="qCopy"><i data-icon="copy"></i>Копировать картинку</button>
+        <button class="btn btn-green" id="qSave"><i data-icon="save"></i>Сохранить картинку</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- обновление -->
+  <div class="modal-wrap" id="updModal" hidden>
+    <div class="modal glass card upd-modal">
+      <button class="icon-btn icon-btn-sm m-close" id="uClose" title="Закрыть"><i data-icon="x"></i></button>
+      <div class="ico-box ico-lg" id="uIcon"><i data-icon="refresh"></i></div>
+      <div class="m-title" id="uTitle">Проверяю обновления…</div>
+      <div class="m-text" id="uText"></div>
+      <div class="upd-notes" id="uNotes" hidden></div>
+      <div class="upd-bar" id="uBar" hidden><span></span></div>
+      <div class="m-btns" id="uBtns" hidden>
+        <button class="btn btn-dark" id="uLater">Позже</button>
+        <button class="btn btn-green" id="uGo"><i data-icon="save"></i>Обновить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ввод текста -->
+  <div class="modal-wrap" id="promptModal" hidden>
+    <div class="modal glass card">
+      <div class="ico-box ico-lg"><i data-icon="edit"></i></div>
+      <div class="m-title" id="pTitle"></div>
+      <div class="field" style="width:100%;margin-top:16px"><i data-icon="wifi"></i><input id="pInput" maxlength="32" spellcheck="false"></div>
+      <div class="w-hint" id="pHint"></div>
+      <div class="m-btns">
+        <button class="btn btn-dark" id="pCancel">Отмена</button>
+        <button class="btn btn-green" id="pOk">Дальше</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <div class="tip" id="tip" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
