@@ -48,6 +48,9 @@ class Updater:
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 raise RuntimeError("На GitHub пока нет ни одной версии FM Router.") from e
+            if e.code in (403, 429):
+                raise RuntimeError("GitHub временно ограничил проверки с вашего интернета "
+                                   "(не больше 60 в час). Попробуйте через час.") from e
             raise RuntimeError(f"GitHub ответил ошибкой {e.code}.") from e
         except OSError as e:
             raise RuntimeError("Нет связи с GitHub — проверьте интернет.") from e
