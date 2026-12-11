@@ -92,9 +92,11 @@
             <button data-f="blocked">Заблокированные</button>
           </div>
           <div class="seg" id="linkFilter">
-            <button data-l="all" class="active">Любое подключение</button>
-            <button data-l="lan"><i data-icon="lan"></i>LAN</button>
-            <button data-l="wifi"><i data-icon="wifi"></i>Wi‑Fi</button>
+            <button data-l="all" class="active">Любое</button>
+            <button data-l="lan"><i data-icon="lan"></i>LAN <span class="n" id="nLan"></span></button>
+            <button data-l="wifi"><i data-icon="wifi"></i>Wi‑Fi <span class="n" id="nWifi"></span></button>
+            <button data-l="2.4" title="Подключены к Wi‑Fi 2,4 ГГц (в том числе гостевой)">2,4 ГГц <span class="n" id="n24"></span></button>
+            <button data-l="5" title="Подключены к Wi‑Fi 5 ГГц (в том числе гостевой)">5 ГГц <span class="n" id="n5"></span></button>
           </div>
           <span class="muted small" id="updated"></span>
         </div>

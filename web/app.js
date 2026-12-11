@@ -308,6 +308,8 @@ function emptyHtml(ic, title, text) {
 }
 
 let kindF = "all", linkF = "all";
+// диапазон Wi‑Fi устройства: «Wi‑Fi 2.4» / «Гость 5» → "2.4" / "5"; у кабеля — ""
+const bandOf = (d) => (d.link === "wifi" || d.link === "guest") ? (d.conn || "").split(" ").pop().replace(",", ".") : "";
 const LINK_ICON = { lan: "lan", wifi: "wifi", guest: "guest", unknown: "unknown" };
 function linkBadge(d) {
   const l = d.link || "unknown";
@@ -349,8 +351,16 @@ function renderDevices() {
   let list = state.devices.filter((d) =>
     (filter === "all") || (filter === "online" && d.active) || (filter === "offline" && !d.active) || (filter === "blocked" && d.blocked));
   if (kindF !== "all") list = list.filter((d) => (d.kind || "unknown") === kindF);
+  // счётчики на кнопках подключения — с учётом выбранного статуса и типа
+  const isWifi = (d) => d.link === "wifi" || d.link === "guest";
+  const cnt = (fn) => { const n = list.filter(fn).length; return n ? String(n) : ""; };
+  $("#nLan").textContent = cnt((d) => d.link === "lan");
+  $("#nWifi").textContent = cnt(isWifi);
+  $("#n24").textContent = cnt((d) => bandOf(d) === "2.4");
+  $("#n5").textContent = cnt((d) => bandOf(d) === "5");
   if (linkF === "lan") list = list.filter((d) => d.link === "lan");
-  if (linkF === "wifi") list = list.filter((d) => d.link === "wifi" || d.link === "guest");
+  if (linkF === "wifi") list = list.filter(isWifi);
+  if (linkF === "2.4" || linkF === "5") list = list.filter((d) => bandOf(d) === linkF);
   if (q) list = list.filter((d) => [d.name, d.router_name, d.ip, d.mac, d.model, d.vendor, d.kind_label, d.link_label].join(" ").toLowerCase().includes(q));
   const box = $("#devList");
   if (!list.length) { box.innerHTML = emptyHtml("search", "Ничего не найдено", "Измените фильтр или строку поиска."); paintIcons(box); return; }
