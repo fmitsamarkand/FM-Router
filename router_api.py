@@ -14,6 +14,7 @@ import json
 import re
 import socket
 import threading
+import time
 from dataclasses import dataclass, field
 
 from tplinkrouterc6u import TPLinkEXClient
@@ -353,6 +354,23 @@ class FMRouter:
         self.act(SET, "DEV2_ADT_WIFI_COMMON", net.stack, ROOT, {key: "0" if hidden == inverted else "1"})
         if self._fresh(net).hidden != hidden:
             raise RouterError("Роутер принял команду, но сеть не изменилась. Проверьте в админке роутера.")
+
+    def set_wifi_enabled(self, net: WifiNet, enabled: bool) -> None:
+        """Включить/выключить сеть (как в TP-Link: primaryEnable в DEV2_ADT_WIFI_COMMON)."""
+        v = "1" if enabled else "0"
+        attrs = {"primaryEnable": v}
+        # при включении поднимаем и общий «enable» этого диапазона, если прошивка его отдаёт и он выключен
+        if enabled and "enable" in net.raw and str(net.raw.get("enable")) != "1":
+            attrs["enable"] = v
+        self.act(SET, "DEV2_ADT_WIFI_COMMON", net.stack, ROOT, attrs)
+        for _ in range(3):              # радио поднимается не мгновенно
+            if self._fresh(net).enabled == enabled:
+                return
+            time.sleep(1.5)
+        raise RouterError(
+            "Роутер принял команду, но сеть осталась " + ("выключенной" if enabled else "включённой") + ". "
+            "Возможно, Wi‑Fi отключён кнопкой Wi‑Fi на корпусе роутера или по расписанию "
+            "(админка → «Беспроводной режим» → «Расписание»).")
 
     @staticmethod
     def check_ssid(ssid: str) -> str | None:

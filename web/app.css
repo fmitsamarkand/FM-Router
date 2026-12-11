@@ -454,6 +454,12 @@ i[data-icon] svg { width: 100%; height: 100%; }
 .hide-row input:checked + .switch { background: linear-gradient(180deg, #8bf7ac, #1fdf64); border-color: rgba(190,255,210,0.7); box-shadow: 0 0 16px -4px var(--accent-glow); }
 .hide-row input:checked + .switch::after { transform: translateX(20px); }
 .hide-row.na { opacity: .55; cursor: not-allowed; }
+.en-row { margin-top: 16px; }
+.en-row.off { background: rgba(255,200,90,0.08); border-color: rgba(255,210,120,0.35); }
+.en-row.off b { color: #ffd58a; }
+.en-row.off small { color: rgba(255,225,170,0.75); }
+.en-row.busy { opacity: .6; pointer-events: none; }
+.en-row + .hide-row { margin-top: 10px; }
 .qr-modal { width: 500px; max-width: calc(100vw - 40px); position: relative; }
 .qr-modal .m-title { margin-top: 0; }
 .qr-big { width: 280px; height: 280px; margin: 18px auto 12px; }

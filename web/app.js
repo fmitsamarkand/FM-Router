@@ -95,13 +95,14 @@ function demoDevice([name, ip, conn, active, blocked, me, kind, model, vendor, r
     vendor, brand: vendor, random_mac: !!rnd, sure: true };
 }
 const DEMO = {
+  wifi: [{ band: "2.4 ГГц", ssid: "FMIT", enabled: false, stack: "1,0,0,0,0,0", hidden: false }, { band: "5 ГГц", ssid: "FMIT_5G", enabled: true, stack: "2,0,0,0,0,0", hidden: false }],
   saved: async () => ({ ok: true, version: "демо", host: "192.168.1.1", user: "admin", has_password: false }),
   login: async () => { await sleep(700); return { ok: true, user: "admin", host: "192.168.1.1", model: "XC220-G3v 2.0" }; },
   logout: async () => ({ ok: true }),
   snapshot: async () => { await sleep(500); return {
     ok: true,
     devices: DEMO_DEVICES.map(demoDevice).map((d) => ({ ...d, trusted: !!DEMO._trust[d.mac] })),
-    wifi: [{ band: "2.4 ГГц", ssid: "FMIT", enabled: true, stack: "1,0,0,0,0,0", hidden: false }, { band: "5 ГГц", ssid: "FMIT_5G", enabled: true, stack: "2,0,0,0,0,0", hidden: false }],
+    wifi: DEMO.wifi.map((w) => ({ ...w })),
     rules: [{ name: "Galaxy-A17", mac: "AA:BB:CC:00:00:14" }], acl: true, rules_error: "",
   }; },
   block: async () => { await sleep(600); return { ok: true, message: "Устройство добавлено в чёрный список." }; },
@@ -121,6 +122,7 @@ const DEMO = {
   install_update: async () => { DEMO._dl = 0; return { ok: true }; },
   update_status: async () => { DEMO._dl = Math.min(54e6, (DEMO._dl || 0) + 9e6); return { ok: true, stage: DEMO._dl >= 54e6 ? "ready" : "download", done: DEMO._dl, total: 54e6 }; },
   finish_update: async () => ({ ok: true }),
+  set_wifi_enabled: async (stack, on) => { await sleep(900); const n = DEMO.wifi.find((w) => w.stack === stack); if (n) n.enabled = on; return { ok: true, message: on ? "Сеть включена." : "Сеть выключена." }; },
   set_wifi_hidden: async (stack, h) => { await sleep(400); return { ok: true, message: h ? "Сеть скрыта." : "Сеть снова видна." }; },
   set_wifi_ssid: async (stack, s) => { await sleep(400); return { ok: true, message: `Сеть теперь называется «${s}».` }; },
   _trust: { "AA:BB:CC:00:00:03": true, "AA:BB:CC:00:00:05": true, "AA:BB:CC:00:00:01": true },
@@ -475,7 +477,12 @@ function renderWifi() {
         </div>
         <button class="btn btn-dark btn-sm qr-btn" data-qr="${i}" title="QR‑код для подключения и отправки"><i data-icon="qr"></i>QR‑код</button>
       </div>
-      ${n.enabled ? "" : `<div class="w-off"><i data-icon="alert"></i>Сеть выключена в роутере — к ней сейчас никто не может подключиться${n.band.startsWith("2") ? ", в том числе камеры" : ""}.</div>`}
+      <label class="hide-row en-row ${n.enabled ? "" : "off"}">
+        <input type="checkbox" data-en="${i}" ${n.enabled ? "checked" : ""}><span class="switch"></span>
+        <span><b>${n.enabled ? "Сеть включена" : "Сеть выключена"}</b><br><small>${n.enabled
+          ? "устройства могут подключаться к этой сети"
+          : `к ней сейчас никто не может подключиться${n.band.startsWith("2") ? ", в том числе камеры" : ""} — включите переключателем`}</small></span>
+      </label>
       <label class="hide-row ${n.hidden === null || n.hidden === undefined ? "na" : ""}" title="${n.hidden == null ? "Роутер не показал эту настройку — пришлите отчёт проверки" : ""}">
         <input type="checkbox" data-hide="${i}" ${n.hidden ? "checked" : ""} ${n.hidden == null ? "disabled" : ""}><span class="switch"></span>
         <span><b>Скрыть сеть</b><br><small>${n.hidden == null ? "недоступно в этой прошивке" : "её не будет в списке сетей на телефонах; кто уже подключён — останется"}</small></span>
@@ -592,6 +599,29 @@ document.addEventListener("click", async (e) => {
   if (q) return openQr(state.wifi[q.dataset.qr]);
   const rn = e.target.closest("[data-rename]");
   if (rn) return renameNet(state.wifi[rn.dataset.rename]);
+});
+
+/* включить / выключить сеть */
+document.addEventListener("change", async (e) => {
+  const c = e.target.closest("[data-en]"); if (!c) return;
+  const n = state.wifi[c.dataset.en], on = c.checked;
+  if (!on) {
+    const users = onBand(n).filter((d) => d.active);
+    const cams = stuckDevices(n);
+    const ok = await confirmBox({ title: `Выключить сеть «${n.ssid}»?`,
+      text: `${n.band}\nВсе устройства этой сети отключатся${users.length ? ` (сейчас подключено: ${users.length})` : ""}. Компьютеры по кабелю и FM Router продолжат работать.` +
+        (cams.length ? `\n\nВажно: ${cams.map((d) => d.name).join(", ")} — камеры и умные устройства пропадут, пока сеть снова не включат.` : ""),
+      yes: "Выключить", danger: true, iconName: "alert" });
+    if (!ok) { c.checked = true; return; }
+  }
+  c.disabled = true;
+  const row = c.closest(".en-row"); row.classList.add("busy");
+  const r = await call("set_wifi_enabled", n.stack, on);
+  c.disabled = false; row.classList.remove("busy");
+  toast(r.ok ? r.message : r.error, !r.ok);
+  if (!r.ok) { c.checked = !on; return; }
+  n.enabled = on; wifiSig = ""; renderWifi();
+  refresh();
 });
 
 /* скрыть сеть — с подстраховкой для камер */

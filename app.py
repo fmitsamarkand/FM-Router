@@ -241,6 +241,16 @@ class Api:
             return {"message": f"Сеть «{net.ssid}» скрыта." if hidden else f"Сеть «{net.ssid}» снова видна."}
         return self._wrap(work)
 
+    def set_wifi_enabled(self, stack: str, enabled: bool):
+        def work():
+            if stack not in self.nets:
+                raise RouterError("Сеть не найдена. Обновите список.")
+            net = self._r()._fresh(self.nets[stack])
+            self._r().set_wifi_enabled(net, bool(enabled))
+            return {"message": f"Сеть «{net.ssid}» ({net.band}) включена." if enabled
+                    else f"Сеть «{net.ssid}» ({net.band}) выключена."}
+        return self._wrap(work)
+
     def set_wifi_ssid(self, stack: str, ssid: str):
         def work():
             net = self.nets.get(stack)
