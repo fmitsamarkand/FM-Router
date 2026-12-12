@@ -9,7 +9,26 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+import re
+
+from boa_router import BoaRouter, rows_with_mac
 from router_api import (GET, GL, ROOT, FMRouter, as_list, hide_field, mask)
+
+# страницы модема Boa, которые целиком попадают в отчёт (без паролей)
+BOA_DUMP = ("wl", "wifi", "wlan", "dhcp", "arp", "client", "device", "host", "status", "filter", "mac",
+            "acl", "firewall", "access", "block", "parent", "traffic", "stat", "lan", "menu", "index")
+SECRET_RE = r"(?i)(?:pass|psk|key|pwd|secret)"
+
+
+def sanitize(page: str) -> str:
+    """Убирает из страницы значения полей и переменных, похожих на пароли."""
+    def inp(m):
+        tag = m.group(0)
+        if re.search(rf"""(?i)\bname\s*=\s*["']?[^"'\s>]*{SECRET_RE[4:]}""", tag) or re.search(r"(?i)type\s*=\s*[\"']?password", tag):
+            tag = re.sub(r"""(?is)\bvalue\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", 'value="***"', tag)
+        return tag
+    page = re.sub(r"(?is)<input\b[^>]*>", inp, page)
+    return re.sub(rf"""(?i)(\b\w*{SECRET_RE[4:]}\w*\s*[:=]\s*)(["'])[^"']*\2""", r"\1\2***\2", page)
 
 REPORT = Path(__file__).with_name("Отчёт проверки.txt")
 lines: list[str] = []
@@ -43,6 +62,40 @@ host = input("Адрес роутера [192.168.1.1]: ").strip() or "192.168.1.
 user = input("Логин [admin]: ").strip() or "admin"
 pwd = getpass.getpass("Пароль администратора (символы не видны при вводе): ")
 r = FMRouter(host, user, pwd)
+
+if isinstance(r, BoaRouter):
+    # Модем Realtek/ZXIC (админка Boa): отчёт о страницах админки, чтобы настроить программу под эту прошивку
+    out("[OK] Роутер: модем Realtek/ZXIC с админкой Boa")
+    login_name = step("Вход", r.login)
+    if login_name:
+        out(f"     вошёл с логином «{login_name}», подпись модели: {r.title!r}")
+        info = step("Модель", r.info)
+        if info:
+            out(f"     {info}")
+        pages = step("Обход меню админки (только чтение)", r.crawl) or {}
+        out(f"     страниц: {len(pages)}, не открылись: {r.page_errors}")
+        for path, body in pages.items():
+            rows = rows_with_mac(body)
+            forms = re.findall(r'(?is)<form\b([^>]*)>', body)
+            out(f"   {path}  ({len(body)} байт, строк с MAC: {len(rows)}, форм: {len(forms)})")
+        devs = step("Устройства (как видит программа)", r.devices)
+        for d in devs or []:
+            out(f"     {d.name[:28]:28} {d.ip:15} {d.mac:17} {d.conn:6}{'  <- этот ПК' if d.is_me else ''}  стр.: {d.raw.get('pages')}")
+        nets = step("Wi‑Fi (как видит программа)", r.wifi)
+        for n in nets or []:
+            out(f"     {n.band:7} SSID={n.ssid!r} включена={n.enabled} скрыта={n.hidden} "
+                f"поле пароля={r.password_field(n)} {mask(n.raw)}")
+        out("")
+        out("=" * 30 + " Страницы админки (пароли заменены на ***) " + "=" * 30)
+        for path, body in pages.items():
+            if any(w in path.lower() for w in BOA_DUMP):
+                out(f"\n----- {path} -----")
+                out(sanitize(body)[:40000])
+        r.logout()
+    REPORT.write_text("\n".join(lines), encoding="utf-8")
+    print(f"\nОтчёт сохранён: {REPORT}")
+    input("Готово. Enter — выход.")
+    raise SystemExit(0)
 
 login_name = step("Вход", r.login)
 if login_name:

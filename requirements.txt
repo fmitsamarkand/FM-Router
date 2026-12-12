@@ -1,4 +1,5 @@
 tplinkrouterc6u==5.45.0
+requests
 pywebview
 customtkinter
 keyring

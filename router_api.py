@@ -1,5 +1,6 @@
 """
 FM Router — связь с роутером TP-Link XC220-G3v (прошивка Aginet, модель данных TR-181).
+Модемы Realtek/ZXIC с админкой на Boa обслуживает boa_router.BoaRouter: его выбирает сам FMRouter(...).
 
 Как роутер общается с админкой (проверено на самом роутере 11.12.2026):
   * ключ шифрования берётся с адреса /cgi/getGDPRParm;
@@ -130,6 +131,15 @@ def mask(obj: dict) -> dict:
 
 
 class FMRouter:
+    def __new__(cls, host: str = "", username: str = "", password: str = "", timeout: int = 15):
+        # Другой роутер: оптический модем Realtek/ZXIC с админкой на Boa — свой способ подключения
+        if cls is FMRouter:
+            h = (host or "").strip() or "192.168.1.1"
+            h = (h if h.startswith("http") else "http://" + h).rstrip("/")
+            if boa_router.is_boa(h):
+                return super().__new__(boa_router.BoaRouter)
+        return super().__new__(cls)
+
     def __init__(self, host: str, username: str, password: str, timeout: int = 15):
         host = host.strip() or "192.168.1.1"
         if not host.startswith("http"):
@@ -554,3 +564,7 @@ class FMRouter:
             devs = self.devices({r.mac for r in rules or []})
             nets = self.wifi()
         return Snapshot(devs, nets, rules, acl, err)
+
+
+# в конце файла и модулем, а не именами: boa_router сам берёт отсюда Device, WifiNet и т. п.
+import boa_router  # noqa: E402
